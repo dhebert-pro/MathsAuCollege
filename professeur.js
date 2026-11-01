@@ -861,6 +861,7 @@
       let added = 0;
       let replaced = 0;
       let lastSaved = null;
+      let replaceRemaining = false;
       for (let index = 0; index < packages.length; index += 1) {
         const imported = packages[index];
         const number = packages.length > 1 ? ` (${index + 1}/${packages.length})` : "";
@@ -871,7 +872,7 @@
         : [];
       const sameTitle = sameLevel.filter((course) => normalizeSearch(course.title) === normalizeSearch(imported.title));
       const existing = sameChapter.find((course) => normalizeSearch(course.title) === normalizeSearch(imported.title)) || sameChapter[0] || sameTitle[0] || null;
-      const importAction = existing ? await chooseImportAction(existing, imported) : "add";
+      const importAction = existing ? replaceRemaining ? "replace" : await chooseImportAction(existing, imported, packages.length > 1) : "add";
       if (importAction === "cancel") {
           const remaining = packages.length - index;
           status.textContent = lastSaved
@@ -879,7 +880,8 @@
             : "Import annulé. Aucun cours n’a été modifié.";
           break;
       }
-      const replacing = importAction === "replace";
+      if (importAction === "replace-remaining") replaceRemaining = true;
+      const replacing = importAction === "replace" || importAction === "replace-remaining";
       const courseId = replacing ? existing.id : CourseContent.id("course");
         const uploadedImageIds = [];
         let uploadedFileId = "";
@@ -966,14 +968,19 @@
     }
   }
 
-  function chooseImportAction(existing, imported) {
+  function chooseImportAction(existing, imported, allowBulkReplace = false) {
     const dialog = document.querySelector("#import-conflict-dialog");
+    const replaceRemainingButton = document.querySelector("#replace-remaining-courses");
     const currentTitle = CourseContent.displayTitle(existing);
     const importedTitle = imported.chapterNumber ? `${imported.chapterNumber} — ${imported.title}` : imported.title;
     document.querySelector("#import-conflict-message").textContent = `Le cours « ${currentTitle} » existe déjà en ${existing.level}e. Le fichier contient « ${importedTitle} ». Le remplacement conservera son adresse, son classement et son état de publication.`;
     dialog.returnValue = "cancel";
     dialog.showModal();
-    return new Promise((resolve) => dialog.addEventListener("close", () => resolve(["replace", "add"].includes(dialog.returnValue) ? dialog.returnValue : "cancel"), { once: true }));
+    replaceRemainingButton.hidden = !allowBulkReplace;
+    return new Promise((resolve) => {
+      replaceRemainingButton.onclick = () => dialog.close("replace-remaining");
+      dialog.addEventListener("close", () => resolve(["replace", "replace-remaining", "add"].includes(dialog.returnValue) ? dialog.returnValue : "cancel"), { once: true });
+    });
   }
 
   async function refreshRollbackButton() {
