@@ -117,12 +117,21 @@
   }
 
   async function read(file) {
-    if (!file || file.size > MAX_PACKAGE_BYTES) invalid("Le paquet dépasse la limite de 8 Mo.");
+    if (!file || file.size > MAX_COLLECTION_BYTES) invalid("Le fichier dépasse la limite de 64 Mo.");
     let parsed;
     try {
       parsed = JSON.parse(await file.text());
     } catch {
       invalid("Le fichier n’est pas un JSON valide.");
+    }
+    if (parsed?.format === COLLECTION_FORMAT) {
+      if (Number(parsed.version) !== VERSION || !Array.isArray(parsed.packages) || !parsed.packages.length || parsed.packages.length > 50) {
+        invalid("Le fichier groupé doit contenir entre 1 et 50 cours valides.");
+      }
+      const packages = parsed.packages.map(validate);
+      const identities = packages.map((item) => `${item.level}:${item.chapterNumber ? item.chapterNumber.toLocaleLowerCase("fr") : item.title.toLocaleLowerCase("fr")}`);
+      if (new Set(identities).size !== identities.length) invalid("Le fichier contient plusieurs cours ayant le même niveau et le même chapitre ou titre.");
+      return { format: COLLECTION_FORMAT, version: VERSION, packages };
     }
     return validate(parsed);
   }

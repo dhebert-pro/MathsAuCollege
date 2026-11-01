@@ -851,15 +851,20 @@
     if (!file) return;
     const status = document.querySelector("#course-package-status");
     const uploadLabel = input.closest(".course-package-upload");
-    const uploadedImageIds = [];
-    let uploadedFileId = "";
-    let courseSaved = false;
     input.disabled = true;
     uploadLabel.classList.add("is-busy");
     status.classList.remove("error");
     status.textContent = "Contrôle du paquet…";
     try {
-      const imported = await CoursePackage.read(file);
+      const result = await CoursePackage.read(file);
+      const packages = result.format === CoursePackage.COLLECTION_FORMAT ? result.packages : [result];
+      let added = 0;
+      let replaced = 0;
+      let lastSaved = null;
+      for (let index = 0; index < packages.length; index += 1) {
+        const imported = packages[index];
+        const number = packages.length > 1 ? ` (${index + 1}/${packages.length})` : "";
+        status.textContent = `Préparation du cours${number} : ${imported.title}…`;
       const sameLevel = CourseStore.all().filter((course) => course.level === imported.level);
       const sameChapter = imported.chapterNumber
         ? sameLevel.filter((course) => normalizeSearch(course.chapterNumber) === normalizeSearch(imported.chapterNumber))
@@ -868,11 +873,18 @@
       const existing = sameChapter.find((course) => normalizeSearch(course.title) === normalizeSearch(imported.title)) || sameChapter[0] || sameTitle[0] || null;
       const importAction = existing ? await chooseImportAction(existing, imported) : "add";
       if (importAction === "cancel") {
-        status.textContent = "Import annulé. Aucun cours n’a été modifié.";
-        return;
+          const remaining = packages.length - index;
+          status.textContent = lastSaved
+            ? `Import interrompu : ${added} ajouté${added > 1 ? "s" : ""}, ${replaced} remplacé${replaced > 1 ? "s" : ""}. ${remaining} cours restant${remaining > 1 ? "s" : ""} ignoré${remaining > 1 ? "s" : ""}.`
+            : "Import annulé. Aucun cours n’a été modifié.";
+          break;
       }
       const replacing = importAction === "replace";
       const courseId = replacing ? existing.id : CourseContent.id("course");
+        const uploadedImageIds = [];
+        let uploadedFileId = "";
+        let courseSaved = false;
+        try {
       const blocks = [];
       let imageCount = 0;
 
@@ -924,17 +936,26 @@
         ? await CourseStore.replaceWithBackup(courseToSave)
         : await CourseStore.save(courseToSave);
       courseSaved = true;
-      status.textContent = replacing
-        ? `« ${CourseContent.displayTitle(saved)} » a remplacé le cours existant. La version précédente peut être restaurée.`
-        : `« ${CourseContent.displayTitle(saved)} » a été importé en brouillon.`;
-      toast(replacing ? "Cours remplacé. Une sauvegarde est disponible." : "Cours importé en brouillon. Vérifiez-le avant de le publier.");
+          lastSaved = saved;
+          if (replacing) replaced += 1;
+          else added += 1;
       await refreshRollbackButton();
-      openEditor(saved.id, saved);
-    } catch (error) {
-      if (!courseSaved) {
-        await Promise.all(uploadedImageIds.map((id) => CourseStore.deleteImage(id).catch(() => {})));
-        if (uploadedFileId) await CourseStore.deleteFile(uploadedFileId).catch(() => {});
+        } catch (error) {
+          if (!courseSaved) {
+            await Promise.all(uploadedImageIds.map((id) => CourseStore.deleteImage(id).catch(() => {})));
+            if (uploadedFileId) await CourseStore.deleteFile(uploadedFileId).catch(() => {});
+          }
+          throw error;
+        }
       }
+      if (lastSaved) {
+        const summary = `${added} cours ajouté${added > 1 ? "s" : ""}, ${replaced} remplacé${replaced > 1 ? "s" : ""}.`;
+        status.textContent = packages.length === 1 ? `« ${CourseContent.displayTitle(lastSaved)} » : ${summary}` : `${summary} Les nouveaux cours sont des brouillons ; vérifiez-les dans la liste avant publication.`;
+        toast(summary);
+        if (packages.length === 1) openEditor(lastSaved.id, lastSaved);
+        else showView("courses");
+      }
+    } catch (error) {
       status.classList.add("error");
       status.textContent = readableError(error);
       toast(readableError(error));
