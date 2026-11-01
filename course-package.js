@@ -2,8 +2,10 @@
   "use strict";
 
   const FORMAT = "maths-au-college/course-package";
+  const COLLECTION_FORMAT = "maths-au-college/course-package-collection";
   const VERSION = 1;
   const MAX_PACKAGE_BYTES = 8 * 1024 * 1024;
+  const MAX_COLLECTION_BYTES = 64 * 1024 * 1024;
   const MAX_IMAGE_DATA_LENGTH = 650000;
   const MAX_PDF_DATA_LENGTH = 870000;
 
@@ -139,5 +141,26 @@
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  window.CoursePackage = { FORMAT, VERSION, read, validate, download };
+  function downloadCollection(packages, filename) {
+    if (!Array.isArray(packages) || !packages.length || packages.length > 50) invalid("La sélection doit contenir entre 1 et 50 cours.");
+    packages.forEach(validate);
+    const value = {
+      format: COLLECTION_FORMAT,
+      version: VERSION,
+      courseCount: packages.length,
+      packages,
+    };
+    const json = JSON.stringify(value, null, 2);
+    if (new TextEncoder().encode(json).length > MAX_COLLECTION_BYTES) invalid("L’ensemble des cours dépasse la limite de 64 Mo. Exportez-les en plusieurs groupes.");
+    const url = URL.createObjectURL(new Blob([json], { type: "application/json;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = String(filename || "cours-selectionnes-chatgpt.mathscours").replace(/[^a-z0-9._-]+/gi, "-");
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  window.CoursePackage = { FORMAT, COLLECTION_FORMAT, VERSION, read, validate, download, downloadCollection };
 })();

@@ -28,8 +28,7 @@
   let savedSelectionRange = null;
   let savedSelectionEditor = null;
   let blockVisibilityObserver = null;
-  let assessmentPreviewSelection = null;
-  let lastAssessmentImport = null;
+  const selectedCourseIds = new Set();
 
   const escapeHtml = CourseContent.escapeHtml;
   const normalizeSearch = (value) => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -45,7 +44,6 @@
   function readableError(error) {
     const code = error?.code || "";
     if (code === "invalid-course-package") return error.message;
-    if (code === "invalid-assessment-bank") return error.message;
     if (code === "export-missing-asset") return error.message;
     if (code === "image-too-large") return "L’image reste trop lourde après compression.";
     if (code === "file-too-large") return "Le PDF dépasse la limite de 650 Ko.";
@@ -61,7 +59,6 @@
     accessGranted = false;
     ClassJournal.setUser(null);
     CourseStore.stopSubscriptions();
-    AssessmentStore.stop();
     adminApp.hidden = true;
     loginView.hidden = false;
     loginMessage.textContent = message;
@@ -78,9 +75,7 @@
       showLogin(readableError(error));
       FirebaseBackend.signOut().catch(() => {});
     });
-    AssessmentStore.startAdmin((error) => toast(readableError(error)));
     renderAll();
-    AssessmentGenerator.mountAll();
     refreshJournalClasses();
     refreshRollbackButton();
     const releaseStatus = document.querySelector("#release-status");
@@ -103,137 +98,8 @@
       refreshRollbackButton();
     }
     if (name === "images") renderImageLibrary();
-    if (name === "assessments") renderAssessmentBanks();
     if (name === "journal") refreshJournalClasses();
     window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  function renderAssessmentBanks() {
-    const container = document.querySelector("#assessment-bank-list");
-    if (!container) return;
-    const banks = AssessmentStore.all().sort((a, b) => a.level.localeCompare(b.level) || String(a.chapterNumber).localeCompare(String(b.chapterNumber), "fr", { numeric: true }));
-    if (!banks.length) {
-      container.innerHTML = '<p class="table-empty">Aucune banque d’exercices importée.</p>';
-      renderAssessmentExerciseTable([]);
-      return;
-    }
-    container.innerHTML = banks.map((bank) => `
-      <div class="assessment-bank-row">
-        <strong>${escapeHtml(bank.level)}e</strong>
-        <span><strong>${escapeHtml(bank.chapterNumber ? `${bank.chapterNumber} - ${bank.courseTitle}` : bank.courseTitle)}</strong></span>
-        <span>${bank.exercises.length} exercice${bank.exercises.length > 1 ? "s" : ""}</span>
-        <button type="button" data-delete-assessment-bank="${escapeHtml(bank.courseId)}">Supprimer la banque</button>
-      </div>
-    `).join("");
-    renderAssessmentExerciseTable(banks);
-  }
-
-  function renderAssessmentExerciseTable(sourceBanks = AssessmentStore.all()) {
-    const body = document.querySelector("#assessment-exercise-table-body");
-    const empty = document.querySelector("#assessment-exercise-empty");
-    const legend = document.querySelector("#assessment-import-legend");
-    if (!body || !empty) return;
-    if (legend) {
-      const hasAdded = Boolean(lastAssessmentImport?.added.size);
-      const hasReplaced = Boolean(lastAssessmentImport?.replaced.size);
-      legend.hidden = !hasAdded && !hasReplaced;
-      legend.querySelector(".added").hidden = !hasAdded;
-      legend.querySelector(".replaced").hidden = !hasReplaced;
-    }
-    const query = normalizeSearch(document.querySelector("#assessment-exercise-search")?.value || "");
-    const selectedLevel = document.querySelector("#assessment-exercise-level")?.value || "all";
-    const exercises = sourceBanks.flatMap((bank) => bank.exercises.map((exercise) => ({ bank, exercise })))
-      .filter(({ bank, exercise }) => {
-        if (selectedLevel !== "all" && bank.level !== selectedLevel) return false;
-        return !query || normalizeSearch([exercise.id, exercise.title, exercise.content, ...(exercise.competencies || []), bank.chapterNumber, bank.courseTitle].join(" ")).includes(query);
-      })
-      .sort((a, b) => a.bank.level.localeCompare(b.bank.level)
-        || String(a.bank.chapterNumber).localeCompare(String(b.bank.chapterNumber), "fr", { numeric: true })
-        || Math.min(...a.exercise.pages) - Math.min(...b.exercise.pages)
-        || a.exercise.id.localeCompare(b.exercise.id, "fr"));
-    body.innerHTML = exercises.map(({ bank, exercise }) => {
-      const importedHere = lastAssessmentImport?.courseId === bank.courseId;
-      const importType = importedHere && lastAssessmentImport.added.has(exercise.id) ? "added" : importedHere && lastAssessmentImport.replaced.has(exercise.id) ? "replaced" : "";
-      const importBadge = importType === "added" ? '<span class="assessment-import-badge added">Ajouté</span>' : importType === "replaced" ? '<span class="assessment-import-badge replaced">Modifié</span>' : "";
-      return `
-      <tr${importType ? ` class="assessment-import-${importType}"` : ""}>
-        <td><code class="assessment-exercise-id">${escapeHtml(exercise.id)}</code></td>
-        <td><strong>${escapeHtml(exercise.title)}</strong>${importBadge}</td>
-        <td><span class="assessment-level-chip">${escapeHtml(bank.level)}e</span></td>
-        <td>${escapeHtml(bank.chapterNumber ? `${bank.chapterNumber} - ${bank.courseTitle}` : bank.courseTitle)}</td>
-        <td>${exercise.pages.join(", ")}</td>
-        <td>${exercise.durationMinutes} min</td>
-        <td>${exercise.importance}/10</td>
-        <td><div class="assessment-competency-list">${(exercise.competencies || []).map((competency) => `<span>${escapeHtml(competency)}</span>`).join("") || "-"}</div></td>
-        <td><div class="assessment-exercise-statement">${AssessmentRender.richText(exercise.content)}${exercise.repeat ? `<small>Série de ${exercise.repeat.count} questions distinctes</small>` : ""}${exercise.figures?.length ? `<small>${exercise.figures.length} figure${exercise.figures.length > 1 ? "s" : ""}</small>` : ""}${exercise.separateSheet ? '<small class="separate-sheet-note">Copie séparée</small>' : ""}</div></td>
-        <td><div class="assessment-exercise-actions"><button class="assessment-exercise-preview" type="button" data-preview-assessment-exercise="${escapeHtml(exercise.id)}" data-assessment-course="${escapeHtml(bank.courseId)}">Visualiser</button><button class="assessment-exercise-delete" type="button" data-delete-assessment-exercise="${escapeHtml(exercise.id)}" data-assessment-course="${escapeHtml(bank.courseId)}">Supprimer</button></div></td>
-      </tr>
-    `;
-    }).join("");
-    empty.hidden = Boolean(exercises.length);
-  }
-
-  function renderAssessmentExercisePreview() {
-    if (!assessmentPreviewSelection) return;
-    const { bank, exercise } = assessmentPreviewSelection;
-    const generated = AssessmentBank.instantiate(exercise);
-    document.querySelector("#assessment-preview-title").textContent = exercise.title;
-    document.querySelector("#assessment-preview-exercise-title").textContent = exercise.title;
-    document.querySelector("#assessment-preview-id").textContent = exercise.id;
-    document.querySelector("#assessment-preview-meta").textContent = `${bank.level}e · ${bank.chapterNumber ? `Chapitre ${bank.chapterNumber} · ` : ""}Page${exercise.pages.length > 1 ? "s" : ""} ${exercise.pages.join(", ")} · ${exercise.durationMinutes} min · importance ${exercise.importance}/10`;
-    document.querySelector("#assessment-preview-competencies").innerHTML = (exercise.competencies || []).map((competency) => `<span>${escapeHtml(competency)}</span>`).join("");
-    document.querySelector("#assessment-preview-content").innerHTML = AssessmentRender.exerciseHtml(generated);
-    document.querySelector("#assessment-preview-lines").innerHTML = Array.from({ length: exercise.separateSheet ? 0 : exercise.answerLines }, () => "<span></span>").join("");
-  }
-
-  function openAssessmentExercisePreview(courseId, exerciseId) {
-    const bank = AssessmentStore.all().find((item) => item.courseId === courseId);
-    const exercise = bank?.exercises.find((item) => item.id === exerciseId);
-    if (!bank || !exercise) return;
-    assessmentPreviewSelection = { bank, exercise };
-    renderAssessmentExercisePreview();
-    document.querySelector("#assessment-preview-dialog").showModal();
-  }
-
-  async function importAssessmentBank(input) {
-    const status = document.querySelector("#assessment-bank-status");
-    const file = input.files?.[0];
-    if (!file) return;
-    input.disabled = true;
-    status.classList.remove("error");
-    status.textContent = "Vérification du fichier…";
-    try {
-      const imported = await AssessmentBank.read(file);
-      const courses = CourseStore.all().filter((course) => course.level === imported.level);
-      const exact = imported.courseId ? courses.find((course) => course.id === imported.courseId) : null;
-      const byChapter = imported.chapterNumber ? courses.find((course) => normalizeSearch(course.chapterNumber) === normalizeSearch(imported.chapterNumber)) : null;
-      const byTitle = courses.find((course) => normalizeSearch(course.title) === normalizeSearch(imported.courseTitle));
-      const course = exact || byChapter || byTitle;
-      if (!course) throw new Error(`Aucun cours de ${imported.level}e ne correspond au chapitre ${imported.chapterNumber || imported.courseTitle}.`);
-      const existing = AssessmentStore.all().find((item) => item.courseId === course.id);
-      const merged = AssessmentBank.mergeExercises(existing?.exercises, imported.exercises);
-      const bank = AssessmentBank.validate({
-        format: imported.format,
-        version: imported.version,
-        course: { id: course.id, level: course.level, chapterNumber: course.chapterNumber, title: course.title, slideCount: course.slideCount },
-        exercises: merged.exercises,
-      });
-      await AssessmentStore.save(bank);
-      lastAssessmentImport = {
-        courseId: course.id,
-        added: new Set(merged.addedIds),
-        replaced: new Set(merged.replacedIds),
-      };
-      status.textContent = `${bank.exercises.length} exercices disponibles pour « ${CourseContent.displayTitle(course)} » : ${merged.additions} ajouté${merged.additions > 1 ? "s" : ""}, ${merged.replacements} modifié${merged.replacements > 1 ? "s" : ""}, ${merged.unchanged} inchangé${merged.unchanged > 1 ? "s" : ""}.`;
-      toast("Banque d’exercices importée.");
-      renderAssessmentBanks();
-    } catch (error) {
-      status.classList.add("error");
-      status.textContent = error?.code ? readableError(error) : (error.message || "L’import a échoué.");
-    } finally {
-      input.disabled = false;
-      input.value = "";
-    }
   }
 
   function journalError(error) {
@@ -259,7 +125,6 @@
     journalClasses.sort((a, b) => a.name.localeCompare(b.name, "fr", { numeric: true }))
       .forEach((item) => journalClass.add(new Option(`${item.name} · ${item.level}e`, item.id)));
     journalClass.value = selected && journalClasses.some((item) => item.id === selected) ? selected : "";
-    AssessmentGenerator.setClasses(journalClasses);
   }
 
   function renderJournalClassList() {
@@ -414,10 +279,27 @@
     );
   }
 
+  function updateCourseSelectionControls(courses = filteredCourses()) {
+    const existingIds = new Set(CourseStore.all().map((course) => course.id));
+    [...selectedCourseIds].forEach((id) => { if (!existingIds.has(id)) selectedCourseIds.delete(id); });
+    const count = selectedCourseIds.size;
+    document.querySelector("#course-selection-count").textContent = count
+      ? `${count} cours sélectionné${count > 1 ? "s" : ""}`
+      : "Aucun cours sélectionné";
+    document.querySelector("#export-course-selection").disabled = !count;
+    document.querySelector("#clear-course-selection").disabled = !count;
+    const selectAll = document.querySelector("#select-visible-courses");
+    const selectedVisible = courses.filter((course) => selectedCourseIds.has(course.id)).length;
+    selectAll.checked = Boolean(courses.length) && selectedVisible === courses.length;
+    selectAll.indeterminate = selectedVisible > 0 && selectedVisible < courses.length;
+    selectAll.disabled = !courses.length;
+  }
+
   function renderTable() {
     const courses = filteredCourses();
     document.querySelector("#course-table-body").innerHTML = courses.map((course) => `
       <tr>
+        <td class="course-select-column"><input type="checkbox" data-select-course="${course.id}" aria-label="Sélectionner ${escapeHtml(course.title)}" ${selectedCourseIds.has(course.id) ? "checked" : ""} /></td>
         <td><strong class="chapter-number">${escapeHtml(course.chapterNumber || "—")}</strong></td>
         <td><strong>${escapeHtml(course.title)}</strong><small>${course.slideCount} partie${course.slideCount > 1 ? "s" : ""}</small></td>
         <td><span class="level-pill level-${course.level}">${course.level}e</span></td>
@@ -437,6 +319,7 @@
       </tr>
     `).join("");
     document.querySelector("#table-empty").hidden = courses.length > 0;
+    updateCourseSelectionControls(courses);
   }
 
   function updateEditorStatus(status) {
@@ -1083,58 +966,62 @@
     }
   }
 
+  async function buildCoursePackage(course) {
+    const blocks = [];
+    for (const block of course.blocks) {
+      const images = [];
+      for (const imageId of block.imageIds) {
+        const image = await CourseStore.getImage(imageId);
+        if (!image) {
+          const error = new Error(`Une image du cours « ${CourseContent.displayTitle(course)} » est introuvable. Remplacez-la ou retirez-la avant l’export.`);
+          error.code = "export-missing-asset";
+          throw error;
+        }
+        images.push({ alt: image.alt, dataUrl: image.dataUrl });
+      }
+      blocks.push({
+        type: block.type,
+        html: block.html,
+        admitted: block.type === "property" && Boolean(block.admitted),
+        slideBreakBefore: Boolean(block.slideBreakBefore),
+        images,
+        links: block.links.map((link) => ({ label: link.label, url: link.url })),
+      });
+    }
+
+    let exercisePdf = null;
+    if (course.exerciseFileId) {
+      const file = await CourseStore.getFile(course.exerciseFileId);
+      if (!file) {
+        const error = new Error(`La fiche d’exercices du cours « ${CourseContent.displayTitle(course)} » est introuvable. Remplacez-la ou retirez-la avant l’export.`);
+        error.code = "export-missing-asset";
+        throw error;
+      }
+      exercisePdf = { name: file.name, dataUrl: file.dataUrl };
+    }
+
+    return {
+      format: CoursePackage.FORMAT,
+      version: CoursePackage.VERSION,
+      course: {
+        id: course.id,
+        title: course.title,
+        chapterNumber: course.chapterNumber,
+        level: course.level,
+        slideCount: course.slideCount,
+        blocks,
+      },
+      exercisePdf,
+    };
+  }
+
   async function exportCoursePackage(courseId, button) {
     const course = CourseStore.get(courseId);
     if (!course) return;
     button.disabled = true;
     toast("Préparation du paquet de cours…");
     try {
-      const blocks = [];
-      for (const block of course.blocks) {
-        const images = [];
-        for (const imageId of block.imageIds) {
-          const image = await CourseStore.getImage(imageId);
-          if (!image) {
-            const error = new Error("Une image du cours est introuvable. Remplacez-la ou retirez-la avant l’export.");
-            error.code = "export-missing-asset";
-            throw error;
-          }
-          images.push({ alt: image.alt, dataUrl: image.dataUrl });
-        }
-        blocks.push({
-          type: block.type,
-          html: block.html,
-          admitted: block.type === "property" && Boolean(block.admitted),
-          slideBreakBefore: Boolean(block.slideBreakBefore),
-          images,
-          links: block.links.map((link) => ({ label: link.label, url: link.url })),
-        });
-      }
-
-      let exercisePdf = null;
-      if (course.exerciseFileId) {
-        const file = await CourseStore.getFile(course.exerciseFileId);
-        if (!file) {
-          const error = new Error("La fiche d’exercices est introuvable. Remplacez-la ou retirez-la avant l’export.");
-          error.code = "export-missing-asset";
-          throw error;
-        }
-        exercisePdf = { name: file.name, dataUrl: file.dataUrl };
-      }
-
-      const value = {
-        format: CoursePackage.FORMAT,
-        version: CoursePackage.VERSION,
-        course: {
-          id: course.id,
-          title: course.title,
-          chapterNumber: course.chapterNumber,
-          level: course.level,
-          slideCount: course.slideCount,
-          blocks,
-        },
-        exercisePdf,
-      };
+      const value = await buildCoursePackage(course);
       const prefix = course.chapterNumber ? `${course.chapterNumber}-` : "";
       CoursePackage.download(value, `${prefix}${course.slug || "cours"}.mathscours`);
       toast("Paquet de cours exporté.");
@@ -1142,6 +1029,24 @@
       toast(readableError(error));
     } finally {
       button.disabled = false;
+    }
+  }
+
+  async function exportSelectedCoursePackages(button) {
+    const courses = CourseStore.all().filter((course) => selectedCourseIds.has(course.id));
+    if (!courses.length) return;
+    button.disabled = true;
+    toast(`Préparation de ${courses.length} cours…`);
+    try {
+      const packages = [];
+      for (const course of courses) packages.push(await buildCoursePackage(course));
+      CoursePackage.downloadCollection(packages, "cours-selectionnes-chatgpt.mathscours");
+      toast(`${courses.length} cours exporté${courses.length > 1 ? "s" : ""} pour ChatGPT.`);
+    } catch (error) {
+      toast(readableError(error));
+    } finally {
+      button.disabled = false;
+      updateCourseSelectionControls();
     }
   }
 
@@ -1183,33 +1088,6 @@
   document.querySelector("#cancel-editor").addEventListener("click", async () => { await cleanupNewUploads(); showView("courses"); });
   document.querySelector("#exercise-file-input").addEventListener("change", (event) => uploadExerciseFile(event.target));
   document.querySelector("#course-package-input").addEventListener("change", (event) => importCoursePackage(event.target));
-  document.querySelector("#assessment-bank-input").addEventListener("change", (event) => importAssessmentBank(event.target));
-  const assessmentGuide = document.querySelector("#assessment-chatgpt-guide");
-  async function loadAssessmentInstructions() {
-    const instructions = document.querySelector("#assessment-chatgpt-instructions");
-    instructions.hidden = false;
-    if (assessmentGuide.dataset.loaded) return instructions.textContent;
-    instructions.textContent = "Chargement des consignes complètes…";
-    const response = await fetch("assets/consignes-chatgpt-evaluations.md");
-    if (!response.ok) throw new Error("Consignes indisponibles");
-    instructions.textContent = await response.text();
-    assessmentGuide.dataset.loaded = "true";
-    return instructions.textContent;
-  }
-  assessmentGuide.addEventListener("toggle", async () => {
-    if (!assessmentGuide.open || assessmentGuide.dataset.loaded) return;
-    try { await loadAssessmentInstructions(); }
-    catch { document.querySelector("#assessment-chatgpt-instructions").textContent = "Les consignes complètes ne sont pas disponibles hors connexion."; }
-  });
-  document.querySelector("#copy-assessment-chatgpt-request").addEventListener("click", async () => {
-    try {
-      const request = document.querySelector("#assessment-chatgpt-request").value;
-      const instructions = await loadAssessmentInstructions();
-      await navigator.clipboard.writeText(`${request}\n\n${instructions}`);
-      toast("Toutes les consignes pour ChatGPT ont été copiées.");
-    } catch { toast("La copie automatique est indisponible. Sélectionnez le message manuellement."); }
-  });
-  document.querySelector("#assessment-preview-reroll").addEventListener("click", renderAssessmentExercisePreview);
   rollbackImportButton.addEventListener("click", async () => {
     const backup = await CourseStore.getReplacementBackup().catch(() => null);
     if (!backup || !window.confirm(`Restaurer la version précédente de « ${CourseContent.displayTitle(backup.course)} » ? La version actuelle sera supprimée.`)) return;
@@ -1237,10 +1115,23 @@
   });
   document.querySelector("#reset-order").addEventListener("click", () => runMutation(() => CourseStore.resetOrder(document.querySelector("#level-filter").value), "Tri automatique rétabli."));
   ["#admin-search", "#level-filter", "#status-filter"].forEach((selector) => document.querySelector(selector).addEventListener("input", renderTable));
-  ["#assessment-exercise-search", "#assessment-exercise-level"].forEach((selector) => document.querySelector(selector).addEventListener("input", () => renderAssessmentExerciseTable()));
+  document.querySelector("#select-visible-courses").addEventListener("change", (event) => {
+    filteredCourses().forEach((course) => event.target.checked ? selectedCourseIds.add(course.id) : selectedCourseIds.delete(course.id));
+    renderTable();
+  });
+  document.querySelector("#course-table-body").addEventListener("change", (event) => {
+    const checkbox = event.target.closest("[data-select-course]");
+    if (!checkbox) return;
+    checkbox.checked ? selectedCourseIds.add(checkbox.dataset.selectCourse) : selectedCourseIds.delete(checkbox.dataset.selectCourse);
+    updateCourseSelectionControls();
+  });
+  document.querySelector("#clear-course-selection").addEventListener("click", () => {
+    selectedCourseIds.clear();
+    renderTable();
+  });
+  document.querySelector("#export-course-selection").addEventListener("click", (event) => exportSelectedCoursePackages(event.currentTarget));
   document.querySelectorAll("[data-add-block]").forEach((button) => button.addEventListener("click", () => addBlock(button.dataset.addBlock)));
   window.addEventListener("courses:changed", () => { if (accessGranted) renderAll(); });
-  window.addEventListener("assessments:changed", () => { if (accessGranted) renderAssessmentBanks(); });
 
   function rememberSelection(editor) {
     const selection = window.getSelection();
@@ -1533,33 +1424,12 @@
     const toggle = event.target.closest("[data-toggle-course]");
     const move = event.target.closest("[data-move-course]");
     const deleteImage = event.target.closest("[data-delete-library-image]");
-    const deleteAssessment = event.target.closest("[data-delete-assessment-bank]");
-    const deleteAssessmentExercise = event.target.closest("[data-delete-assessment-exercise]");
-    const previewAssessmentExercise = event.target.closest("[data-preview-assessment-exercise]");
     if (edit) openEditor(edit.dataset.editCourse);
     if (present) window.open(`presentation.html?course=${encodeURIComponent(present.dataset.presentCourse)}&mode=teacher`, "_blank");
     if (deleteImage) {
       try { await deleteLibraryImage(deleteImage.dataset.deleteLibraryImage); }
       catch (error) { toast(readableError(error)); }
     }
-    if (deleteAssessment) {
-      const bank = AssessmentStore.all().find((item) => item.courseId === deleteAssessment.dataset.deleteAssessmentBank);
-      if (bank && window.confirm(`Supprimer la banque d’exercices de « ${bank.chapterNumber ? `${bank.chapterNumber} - ` : ""}${bank.courseTitle} » ?`)) {
-        await AssessmentStore.remove(bank.courseId);
-        toast("Banque d’exercices supprimée.");
-      }
-    }
-    if (deleteAssessmentExercise) {
-      const bank = AssessmentStore.all().find((item) => item.courseId === deleteAssessmentExercise.dataset.assessmentCourse);
-      const exercise = bank?.exercises.find((item) => item.id === deleteAssessmentExercise.dataset.deleteAssessmentExercise);
-      if (bank && exercise && window.confirm(`Supprimer l’exercice « ${exercise.title} » (${exercise.id}) ?`)) {
-        const exercises = bank.exercises.filter((item) => item.id !== exercise.id);
-        if (exercises.length) await AssessmentStore.save({ ...bank, exercises });
-        else await AssessmentStore.remove(bank.courseId);
-        toast("Exercice supprimé.");
-      }
-    }
-    if (previewAssessmentExercise) openAssessmentExercisePreview(previewAssessmentExercise.dataset.assessmentCourse, previewAssessmentExercise.dataset.previewAssessmentExercise);
     if (pdf) await runMutation(() => CoursePdf.download(CourseStore.get(pdf.dataset.pdfCourse)), "PDF généré.");
     if (exportButton) await exportCoursePackage(exportButton.dataset.exportCourse, exportButton);
     if (duplicate) await runMutation(() => CourseStore.duplicate(duplicate.dataset.duplicateCourse), "Copie créée en brouillon.");

@@ -71,93 +71,12 @@
 .course-package-upload.is-busy { cursor: wait; opacity: .55; }
 .course-package-status { grid-column: 1 / -1; min-height: 1.2em; color: #285e4d !important; font-weight: 700; }
 .course-package-status.error { color: #93452e !important; }
-.assessment-bank-list { display: grid; gap: 9px; margin-top: 14px; }
-.assessment-bank-help { margin: 4px 0 14px; color: var(--muted); font-size: .84rem; }
-.assessment-bank-row { display: grid; grid-template-columns: 70px minmax(180px, 1fr) auto auto; align-items: center; gap: 12px; padding: 12px 14px; background: #f8faf9; border: 1px solid var(--line); border-radius: 10px; }
-.assessment-bank-row > span { color: var(--muted); font-size: .8rem; }
-.assessment-bank-row button { padding: 7px 10px; color: #963e32; background: white; border: 1px solid #dfbab5; border-radius: 7px; cursor: pointer; }
-.assessment-exercise-details { border-top: 1px solid var(--line); }
-.assessment-exercise-details summary { padding: 10px 14px; color: var(--blue); font-size: .8rem; font-weight: 800; cursor: pointer; }
-.assessment-exercise-list { display: grid; gap: 7px; padding: 0 14px 14px; }
-.assessment-exercise-row { display: grid; grid-template-columns: minmax(130px, .7fr) minmax(170px, 1fr) minmax(210px, 1.4fr) auto; align-items: center; gap: 10px; padding: 9px 10px; background: white; border: 1px solid #dce5e4; border-radius: 8px; }
-.assessment-exercise-row code { overflow-wrap: anywhere; color: #315d73; font-size: .75rem; }
-.assessment-exercise-row strong { font-size: .82rem; }
-.assessment-exercise-row span { color: var(--muted); font-size: .75rem; }
-.assessment-exercise-row button { padding: 6px 8px; color: #963e32; background: #fff7f5; border: 1px solid #e4c2bd; border-radius: 6px; cursor: pointer; }
-.chatgpt-guide { padding: 0; overflow: hidden; }
-.chatgpt-guide > summary { padding: 18px 22px; color: var(--blue); font-weight: 850; cursor: pointer; }
-.chatgpt-guide[open] > summary { border-bottom: 1px solid var(--line); }
-.chatgpt-guide-content { padding: 20px 22px 22px; }
-.chatgpt-guide-content ol { margin: 0 0 18px; padding-left: 22px; color: var(--muted); line-height: 1.65; }
-.chatgpt-guide-content label { display: block; margin-bottom: 7px; font-weight: 800; }
-#assessment-chatgpt-request { width: 100%; min-height: 140px; resize: vertical; line-height: 1.55; background: #f8faf9; }
-.chatgpt-guide-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 10px; }
-.chatgpt-instructions { max-height: 520px; margin: 18px 0 0; padding: 16px; overflow: auto; white-space: pre-wrap; color: var(--ink); background: #f6f8f7; border: 1px solid var(--line); border-radius: 9px; font: .78rem/1.55 ui-monospace, Consolas, monospace; }
-.assessment-exercises-panel .panel-heading { margin: 0; padding: 26px 26px 20px; }
-.assessment-import-legend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
-.assessment-import-legend[hidden] { display: none; }
-.assessment-import-legend span[hidden] { display: none; }
-.assessment-import-legend span, .assessment-import-badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 999px; font-size: .68rem; font-weight: 800; }
-.assessment-import-legend span::before { width: 7px; height: 7px; border-radius: 50%; content: ""; }
-.assessment-import-legend .added, .assessment-import-badge.added { color: #226149; background: #dff2e8; }
-.assessment-import-legend .added::before { background: #3f8b68; }
-.assessment-import-legend .replaced, .assessment-import-badge.replaced { color: #805018; background: #fff0cf; }
-.assessment-import-legend .replaced::before { background: #d89435; }
-.assessment-import-badge { margin-top: 7px; }
-.assessment-exercise-table tr.assessment-import-added > td { background: #f1faf5; }
-.assessment-exercise-table tr.assessment-import-replaced > td { background: #fff8e8; }
-.assessment-exercise-table tr.assessment-import-added > td:first-child { box-shadow: inset 4px 0 #4c9b74; }
-.assessment-exercise-table tr.assessment-import-replaced > td:first-child { box-shadow: inset 4px 0 #dfa144; }
-.assessment-exercise-toolbar { display: grid; grid-template-columns: minmax(260px, 1fr) 180px; gap: 12px; align-items: end; margin: 0; padding: 0 26px 22px; }
-.assessment-exercise-toolbar label { display: grid; gap: 5px; color: var(--muted); font-size: .75rem; font-weight: 750; }
-.assessment-exercise-toolbar input, .assessment-exercise-toolbar select { width: 100%; }
-.assessment-exercise-table { min-width: 1420px; }
-.assessment-exercise-table th, .assessment-exercise-table td { vertical-align: top; }
-.assessment-exercise-table td:nth-child(2) { min-width: 170px; }
-.assessment-exercise-table td:nth-child(4) { min-width: 190px; }
-.assessment-exercise-id { display: inline-block; max-width: 180px; overflow-wrap: anywhere; color: #315d73; font-size: .72rem; }
-.assessment-level-chip { display: inline-grid; place-items: center; min-width: 36px; padding: 5px 7px; color: white; background: var(--green); border-radius: 7px; font-weight: 800; }
-.assessment-competency-list { display: flex; flex-wrap: wrap; gap: 4px; min-width: 150px; }
-.assessment-competency-list span, .assessment-preview-competencies span { padding: 4px 7px; color: #315d73; background: #e9f2f4; border-radius: 999px; font-size: .68rem; font-weight: 750; }
-.assessment-exercise-statement { min-width: 320px; max-width: 480px; max-height: 130px; overflow: auto; white-space: normal; color: var(--muted); font-size: .78rem; line-height: 1.5; }
-.assessment-exercise-statement small { margin-top: 5px; color: #315d73; font-weight: 750; }
-.assessment-exercise-statement .separate-sheet-note { width: max-content; padding: 3px 7px; color: #805018; background: #fff0cf; border-radius: 999px; }
-.assessment-exercise-actions { display: grid; gap: 7px; min-width: 94px; }
-.assessment-exercise-preview { padding: 7px 9px; color: white; background: var(--blue); border: 1px solid var(--blue); border-radius: 7px; font-weight: 750; cursor: pointer; }
-.assessment-exercise-delete { padding: 7px 9px; color: #963e32; background: #fff7f5; border: 1px solid #e4c2bd; border-radius: 7px; font-weight: 750; cursor: pointer; }
-.admin-view[data-admin-page="assessments"] > .assessment-generator { width: 100%; margin-top: 0; }
-.admin-view[data-admin-page="assessments"] > .assessment-generator .assessment-intro { max-width: none; }
-@media (max-width: 1250px) and (min-width: 821px) {
-  .assessment-generator[data-mode="admin"] .assessment-fields { grid-template-areas: "class duration calculator calculator" "start start end end"; grid-template-columns: minmax(180px, 1fr) 160px minmax(180px, 1fr) minmax(180px, 1fr); }
-}
 .admin-dialog { width: min(590px, calc(100% - 32px)); padding: 0; color: var(--ink); background: #fffdf9; border: 1px solid #cbd8da; border-radius: 18px; box-shadow: 0 24px 70px rgba(17, 50, 67, .25); }
 .admin-dialog::backdrop { background: rgba(12, 35, 48, .48); backdrop-filter: blur(3px); }
 .admin-dialog form { padding: 28px; }
 .admin-dialog h2 { margin: 4px 0 10px; font-family: var(--serif); font-size: 1.8rem; }
 .admin-dialog p:not(.eyebrow) { margin: 0; color: var(--muted); line-height: 1.55; }
 .admin-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 9px; margin-top: 24px; }
-.assessment-preview-dialog { width: min(780px, calc(100% - 32px)); }
-.assessment-preview-meta { margin-bottom: 18px !important; }
-.assessment-preview-competencies { display: flex; flex-wrap: wrap; gap: 6px; margin: -8px 0 18px; }
-.assessment-preview-sheet { padding: clamp(20px, 4vw, 34px); color: var(--ink); background: #fffefa; border: 1px solid #cad7da; border-radius: 12px; box-shadow: inset 0 4px 0 #2c6878; }
-.assessment-preview-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 18px; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 2px solid #b9cfd5; }
-.assessment-preview-heading strong { color: var(--blue); font: 700 1.25rem/1.25 Georgia, serif; }
-.assessment-preview-heading code { color: var(--muted); font-size: .72rem; overflow-wrap: anywhere; }
-.assessment-preview-content { white-space: normal; font-size: 1rem; line-height: 1.7; }
-.math-fraction { display: inline-grid; grid-template-rows: auto auto; align-items: center; min-width: 1.45em; margin: 0 .12em; vertical-align: middle; text-align: center; line-height: 1.02; transform: translateY(-.03em); }
-.math-fraction > span:first-child { padding: 0 .18em .08em; border-bottom: 1.5px solid currentColor; }
-.math-fraction > span:last-child { padding: .08em .18em 0; }
-.assessment-vector-figure { width: min(100%, 560px); margin: 20px auto; }
-.assessment-vector-figure svg { display: block; width: 100%; max-height: 270px; color: var(--ink); background: #fff; border: 1px solid #d9e2e4; border-radius: 8px; }
-.assessment-vector-figure line, .assessment-vector-figure circle, .assessment-vector-figure polygon { fill: none; stroke: currentColor; stroke-width: 3; vector-effect: non-scaling-stroke; }
-.assessment-vector-figure polygon { fill: rgba(44, 104, 120, .04); }
-.assessment-vector-figure .figure-label { fill: currentColor; stroke: none; font: 700 20px Arial, sans-serif; }
-.assessment-vector-figure figcaption { margin-top: 6px; color: var(--muted); font-size: .72rem; text-align: center; }
-.assessment-repeated-items { display: grid; gap: 9px; margin: 18px 0 0; padding-left: 28px; }
-.assessment-repeated-items li { padding-left: 6px; }
-.assessment-preview-lines { display: grid; gap: 13px; margin-top: 22px; }
-.assessment-preview-lines span { display: block; height: 1px; border-top: 1px dotted #bdc9cd; }
-.assessment-separate-sheet { margin: 18px 0 0 !important; padding: 9px 12px; color: #704a1b !important; background: #fff8e8; border: 1px solid #dfc58d; border-radius: 8px; font-size: .88rem; font-weight: 800; }
 .panel-heading { display: flex; justify-content: space-between; align-items: start; gap: 20px; margin-bottom: 16px; }
 .panel-heading h2, .editor-options h2 { margin-bottom: 3px; font-size: 1.3rem; }
 .panel-heading p { margin: 0; color: var(--muted); font-size: .85rem; }
@@ -173,12 +92,18 @@
 .table-toolbar { display: grid; grid-template-columns: minmax(240px, 1fr) 150px 150px auto; gap: 14px; align-items: end; padding: 20px 24px 12px; }
 .order-help { margin: 0; padding: 0 24px 18px; color: var(--muted); border-bottom: 1px solid var(--line); font-size: .78rem; }
 .presentation-help { margin: 0; padding: 12px 24px; color: #294d43; background: #e7f3ed; border-bottom: 1px solid #c8dfd5; font-size: .8rem; }
+.course-selection-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 13px 24px; background: #f5f8f7; border-bottom: 1px solid var(--line); }
+.course-selection-bar > strong { color: var(--blue); font-size: .84rem; }
+.course-selection-bar > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.course-selection-bar .admin-button { padding: 8px 12px; }
+.course-select-column { width: 42px; text-align: center; }
+.course-select-column input { width: 18px; height: 18px; accent-color: var(--green); cursor: pointer; }
 .table-scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: 15px 14px; border-bottom: 1px solid #e8edef; text-align: left; vertical-align: middle; }
 th { color: var(--muted); background: #f8faf9; font-size: .72rem; letter-spacing: .03em; text-transform: uppercase; }
 td { font-size: .86rem; }
-td:nth-child(2) { min-width: 220px; }
+td:nth-child(3) { min-width: 220px; }
 .chapter-number { font: 700 1.15rem/1 Georgia, serif; }
 .level-pill { display: inline-grid; place-items: center; width: 35px; height: 35px; color: var(--blue); background: var(--blue-light); border-radius: 10px; font-weight: 700; }
 .level-pill.level-5 { color: #2d6254; background: #dcefe7; }
@@ -336,10 +261,8 @@ td:nth-child(2) { min-width: 220px; }
   .editor-page-navigation { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) {
-  .assessment-bank-row { grid-template-columns: auto 1fr; }
-  .assessment-bank-row > span, .assessment-bank-row button { grid-column: 2; }
-  .assessment-exercise-row { grid-template-columns: 1fr; }
-  .assessment-exercise-toolbar { grid-template-columns: 1fr; }
+  .course-selection-bar { align-items: stretch; flex-direction: column; }
+  .course-selection-bar > div { display: grid; }
   .journal-filters { grid-template-columns: 1fr; }
   .journal-class-row { grid-template-columns: minmax(0, 1fr) 100px; }
   .journal-class-actions { grid-column: 1 / -1; }

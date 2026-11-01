@@ -90,12 +90,10 @@
   window.addEventListener("offline", updateNetworkStatus);
   window.addEventListener("courses:changed", renderAllCourses);
   CourseStore.startPublic();
-  AssessmentStore.startPublic();
-  AssessmentGenerator.mountAll();
   showPage();
   updateNetworkStatus();
   if ("serviceWorker" in navigator) {
-    const refreshKey = "sw-refreshed-0.32.0";
+    const refreshKey = "sw-refreshed-0.39.0";
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (sessionStorage.getItem(refreshKey)) return;
       sessionStorage.setItem(refreshKey, "true");
