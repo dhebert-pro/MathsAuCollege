@@ -299,8 +299,8 @@
     const lineHeight = fontSize * .43;
     const lines = tokenLines(pdf, richTokens(block.html), width - 16, fontSize);
     const validImages = block.imageIds.map((id) => imageMap.get(id)).filter(Boolean);
-    const imageRows = Math.ceil(validImages.length / 2);
-    const imagesHeight = imageRows ? imageRows * 53 + 3 : 0;
+    const imageLayout = layoutImages(validImages, block.type === "text" ? width - 2 : width - 18);
+    const imagesHeight = imageLayout.height;
     pdf.setFont(PDF_FONT_FAMILY, "normal");
     pdf.setFontSize(7.5);
     const linkEntries = block.links.filter((link) => link.url).map((link) => {
@@ -311,6 +311,7 @@
     return {
       lines,
       validImages,
+      imageLayout,
       imagesHeight,
       labelHeight,
       lineHeight,
@@ -320,26 +321,59 @@
     };
   }
 
-  function drawImageGrid(pdf, images, x, y, width) {
-    if (!images.length) return;
-    const gap = 5;
-    const cellWidth = (width - gap) / 2;
-    const cellHeight = 48;
-    images.forEach((image, index) => {
-      const column = index % 2;
-      const row = Math.floor(index / 2);
-      const ratio = Math.min(cellWidth / image.width, cellHeight / image.height);
-      const imageWidth = image.width * ratio;
-      const imageHeight = image.height * ratio;
-      const imageX = x + column * (cellWidth + gap) + (cellWidth - imageWidth) / 2;
-      const imageY = y + row * 53 + (cellHeight - imageHeight) / 2;
-      const format = image.dataUrl.startsWith("data:image/png") ? "PNG" : image.dataUrl.startsWith("data:image/webp") ? "WEBP" : "JPEG";
-      if (format !== "PNG") {
-        pdf.setFillColor(255, 255, 255);
-        pdf.setDrawColor(...COLORS.line);
-        pdf.roundedRect(x + column * (cellWidth + gap), y + row * 53, cellWidth, cellHeight, 2, 2, "FD");
-      }
-      pdf.addImage(image.dataUrl, format, imageX, imageY, imageWidth, imageHeight, undefined, "FAST");
+  function layoutImages(images, width) {
+    if (!images.length) return { rows: [], height: 0 };
+    const gap = 4;
+    const panoramic = images.length > 1
+      && images.reduce((sum, image) => sum + image.width / image.height, 0) / images.length >= 2.3;
+    const columns = images.length === 1 || panoramic ? 1 : 2;
+    const cellWidth = (width - gap * (columns - 1)) / columns;
+    const maxCellHeight = columns === 1 ? 80 : 64;
+    const rows = [];
+    for (let start = 0; start < images.length; start += columns) {
+      const items = images.slice(start, start + columns).map((image, column) => {
+        const scale = Math.min(cellWidth / image.width, maxCellHeight / image.height);
+        return { image, column, width: image.width * scale, height: image.height * scale };
+      });
+      rows.push({ items, height: Math.max(...items.map((item) => item.height)) });
+    }
+    const gapsHeight = gap * (rows.length - 1);
+    let contentHeight = rows.reduce((sum, row) => sum + row.height, 0) + gapsHeight;
+    const maxContentHeight = images.length === 1 ? 80 : 150;
+    if (contentHeight > maxContentHeight) {
+      const scale = Math.max(0, maxContentHeight - gapsHeight) / (contentHeight - gapsHeight);
+      rows.forEach((row) => {
+        row.height *= scale;
+        row.items.forEach((item) => {
+          item.width *= scale;
+          item.height *= scale;
+        });
+      });
+      contentHeight = rows.reduce((sum, row) => sum + row.height, 0) + gapsHeight;
+    }
+    return { rows, columns, height: contentHeight + 3 };
+  }
+
+  function drawImageGrid(pdf, imageLayout, x, y, width) {
+    if (!imageLayout.rows.length) return;
+    const gap = 4;
+    const single = imageLayout.rows.length === 1 && imageLayout.rows[0].items.length === 1;
+    const columns = imageLayout.columns;
+    const cellWidth = (width - gap * (columns - 1)) / columns;
+    let rowY = y;
+    imageLayout.rows.forEach((row) => {
+      row.items.forEach(({ image, column, width: imageWidth, height: imageHeight }) => {
+        const imageX = x + column * (cellWidth + gap) + (cellWidth - imageWidth) / 2;
+        const imageY = rowY + (row.height - imageHeight) / 2;
+        const format = image.dataUrl.startsWith("data:image/png") ? "PNG" : image.dataUrl.startsWith("data:image/webp") ? "WEBP" : "JPEG";
+        if (!single && format !== "PNG") {
+          pdf.setFillColor(255, 255, 255);
+          pdf.setDrawColor(...COLORS.line);
+          pdf.roundedRect(x + column * (cellWidth + gap), rowY, cellWidth, row.height, 2, 2, "FD");
+        }
+        pdf.addImage(image.dataUrl, format, imageX, imageY, imageWidth, imageHeight, undefined, "FAST");
+      });
+      rowY += row.height + gap;
     });
   }
 
@@ -404,7 +438,7 @@
       cursorY += layout.labelHeight;
     }
     cursorY = drawRichLines(pdf, layout.lines, contentX, cursorY, fontSize, layout.lineHeight);
-    if (layout.validImages.length) drawImageGrid(pdf, layout.validImages, plainTextBlock ? x + 1 : x + 9, cursorY + 2, plainTextBlock ? width - 2 : width - 18);
+    if (layout.validImages.length) drawImageGrid(pdf, layout.imageLayout, plainTextBlock ? x + 1 : x + 9, cursorY + 2, plainTextBlock ? width - 2 : width - 18);
     drawBlockLinks(
       pdf,
       layout.linkEntries,
@@ -538,9 +572,11 @@
       return { block, fontSize, layout };
     });
     const naturalGroups = greedyPageGroups(entries, firstPageY, pageTop, pageBottom, gap);
-    const groups = naturalGroups.length === 3
-      ? balancedPageGroups(entries, 4, firstPageY, pageTop, pageBottom, gap, naturalGroups[0].length) || naturalGroups
-      : naturalGroups;
+    const targetPageCount = naturalGroups.length >= 3 ? 4 : naturalGroups.length;
+    const balancedGroups = targetPageCount !== naturalGroups.length || naturalGroups.length === 4
+      ? balancedPageGroups(entries, targetPageCount, firstPageY, pageTop, pageBottom, gap)
+      : null;
+    const groups = balancedGroups || naturalGroups;
 
     groups.forEach((group, page) => {
       if (page) pdf.addPage("a4", "portrait");
