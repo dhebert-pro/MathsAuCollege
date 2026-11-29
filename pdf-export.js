@@ -328,7 +328,7 @@
       && images.reduce((sum, image) => sum + image.width / image.height, 0) / images.length >= 2.3;
     const columns = images.length === 1 || panoramic ? 1 : 2;
     const cellWidth = (width - gap * (columns - 1)) / columns;
-    const maxCellHeight = columns === 1 ? 80 : 64;
+    const maxCellHeight = 64;
     const rows = [];
     for (let start = 0; start < images.length; start += columns) {
       const items = images.slice(start, start + columns).map((image, column) => {
@@ -339,7 +339,7 @@
     }
     const gapsHeight = gap * (rows.length - 1);
     let contentHeight = rows.reduce((sum, row) => sum + row.height, 0) + gapsHeight;
-    const maxContentHeight = images.length === 1 ? 80 : 150;
+    const maxContentHeight = images.length === 1 ? 64 : 150;
     if (contentHeight > maxContentHeight) {
       const scale = Math.max(0, maxContentHeight - gapsHeight) / (contentHeight - gapsHeight);
       rows.forEach((row) => {
